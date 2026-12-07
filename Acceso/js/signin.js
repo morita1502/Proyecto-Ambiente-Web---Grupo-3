@@ -5,6 +5,20 @@ document.addEventListener("DOMContentLoaded", function(){
     const confirmar = document.getElementById("confirmarContrasena");
     const mensaje = document.getElementById("mensajeRegistro");
 
+    const provincia = document.getElementById("provincia");
+    const canton = document.getElementById("canton");
+    const distrito = document.getElementById("distrito");
+    enlazarUbicaciones(provincia, canton, distrito, {
+        provincia: "Seleccione una provincia",
+        canton: "Seleccione un cantón",
+        distrito: "Seleccione un distrito"
+    }).catch(function(error){
+        mensaje.textContent = "No se pudieron cargar las provincias. " + error.message;
+        mensaje.classList.add("alert-danger");
+        mensaje.classList.remove("d-none");
+        console.error(error);
+    });
+
     //Mostrar u ocultar la contraseña
     const botonMostrar = document.getElementById("mostrarContrasena");
     botonMostrar.addEventListener("click", function(){
@@ -61,6 +75,13 @@ document.addEventListener("DOMContentLoaded", function(){
             formularioValido = false;
         }
 
+        // CAMBIO: la contrasena debe ser segura (8 caracteres, una mayuscula y un numero)
+        const valor = contrasena.value;
+        if (valor.length < 8 || !/[A-ZÁÉÍÓÚÑ]/.test(valor) || !/[0-9]/.test(valor)){
+            contrasena.classList.add("is-invalid");
+            formularioValido = false;
+        }
+
         //Validar confirmacion de contraseña
         if (confirmar.value !== contrasena.value){
             confirmar.classList.add("is-invalid");
@@ -88,6 +109,9 @@ document.addEventListener("DOMContentLoaded", function(){
             if (resultado.success){
                 mensaje.classList.add("alert-success");
                 formulario.reset();
+                // CAMBIO: al limpiar el formulario tambien se vacian los selects de canton y distrito
+                llenarCantones("", canton, "Seleccione un cantón");
+                llenarDistritos("", distrito, "Seleccione un distrito");
 
                 //Redirigir al login después de un registro exitoso
                 setTimeout(function () {

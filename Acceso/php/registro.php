@@ -2,6 +2,8 @@
 header("Content-Type: application/json; charset=UTF-8");
 require_once __DIR__ . "/Database.php";
 
+require_once __DIR__ . "/funciones.php";
+
 try{
     //Obtener conexion con la base de datos
     $conexion = Database::getConnection();
@@ -13,7 +15,9 @@ try{
     $provincia = trim($_POST["provincia"] ?? "");
     $canton = trim($_POST["canton"] ?? "");
     $distrito = trim($_POST["distrito"] ?? "");
-    $rol = trim($_POST["rol"] ?? "");
+   
+    // cuentas de tipo Usuario, asi nadie puede registrarse como Admin desde la pagina
+    $rol = "Usuario";
 
     //Validar campos
     if (
@@ -22,12 +26,29 @@ try{
         $contrasena === "" ||
         $provincia === "" ||
         $canton === "" ||
-        $distrito === "" ||
-        !in_array($rol, ["Admin", "Usuario"], true)
+        $distrito === ""
     ) {
         echo json_encode([
             "success" => false,
             "mensaje" => "Complete todos los campos correctamente"
+        ]);
+        exit;
+    }
+
+
+    if (!ubicacionValida($conexion, $provincia, $canton, $distrito)) {
+        echo json_encode([
+            "success" => false,
+            "mensaje" => "Seleccione una provincia, cantón y distrito válidos"
+        ]);
+        exit;
+    }
+
+
+    if (!contrasenaSegura($contrasena)) {
+        echo json_encode([
+            "success" => false,
+            "mensaje" => "La contraseña debe tener al menos 8 caracteres, una mayúscula y un número"
         ]);
         exit;
     }
@@ -52,8 +73,8 @@ try{
 
     //Insertar usuario
     $sql = "INSERT INTO usuarios
-        (nombre, correo, contrasena, provincia, canton, distrito, rol)
-        VALUES (?, ?, ?, ?, ?, ?, ?)";
+        (nombre, correo, contrasena, distrito_id, rol)
+        VALUES (?, ?, ?, ?, ?)";
 
     $insertar = $conexion->prepare($sql);
 
@@ -61,11 +82,19 @@ try{
         $nombre,
         $correo,
         $hash,
-        $provincia,
-        $canton,
-        $distrito,
+        (int) $distrito,
         $rol
     ]);
+
+
+    // asi el usuario recibe avisos de su zona desde que crea la cuenta
+    $usuarioId = $conexion->lastInsertId();
+
+    $preferencias = $conexion->prepare("INSERT INTO preferencias_notificacion (usuario_id) VALUES (?)");
+    $preferencias->execute([$usuarioId]);
+
+    $zona = $conexion->prepare("INSERT INTO zonas_interes (usuario_id, provincia_id, canton_id, distrito_id) VALUES (?, ?, ?, ?)");
+    $zona->execute([$usuarioId, (int) $provincia, (int) $canton, (int) $distrito]);
 
     echo json_encode([
         "success" => true,

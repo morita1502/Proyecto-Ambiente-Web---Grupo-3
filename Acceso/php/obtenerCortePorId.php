@@ -1,6 +1,11 @@
 <?php
     header("Content-Type: application/json; charset=UTF-8");
     require_once __DIR__ . "/Database.php";
+    // CAMBIO: solo el admin carga un corte para editarlo
+    require_once __DIR__ . "/sesion.php";
+    require_once __DIR__ . "/funciones.php";
+
+    requiereAdmin();
 
     try {
         $conexion = Database::getConnection();
@@ -14,7 +19,7 @@
             exit;
         }
 
-        $sql = "SELECT * FROM cortes WHERE id = ?";
+        $sql = SQL_CORTES . " WHERE c.id = ?";
         $consulta = $conexion->prepare($sql);
         $consulta->execute([$id]);
         $corte = $consulta->fetch();

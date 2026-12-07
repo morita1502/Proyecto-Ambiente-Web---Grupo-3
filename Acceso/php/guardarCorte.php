@@ -1,12 +1,16 @@
 <?php
 header("Content-Type: application/json; charset=UTF-8");
 require_once __DIR__ . "/Database.php";
+require_once __DIR__ . "/sesion.php";
+require_once __DIR__ . "/funciones.php";
+
+requiereAdmin();
 
 try{
     // Obtener conexion con la base de datos
     $conexion = Database::getConnection();
 
-    // Obtener datos del formulario
+
     $titulo = trim($_POST["titulo"] ?? "");
     $provincia = trim($_POST["provincia"] ?? "");
     $canton = trim($_POST["canton"] ?? "");
@@ -17,46 +21,63 @@ try{
     $horaFin = $_POST["horaFin"] ?? "";
     $estado = trim($_POST["estado"] ?? "");
     $razon = trim($_POST["razon"] ?? "");
-    $borrado = isset($_POST["borrado"]) ? 1 : 0;
 
-    if (
-        $titulo === "" ||
-        $provincia === "" ||
-        $canton === "" ||
-        $distrito === "" ||
-        $fechaInicio === "" ||
-        $horaInicio === "" ||
-        $fechaFin === "" ||
-        $horaFin === "" ||
-        $estado === "" ||
-        $razon === ""
-    ) {
+    $publicado = ($_POST["publicado"] ?? "0") === "1" ? 1 : 0;
+
+    $comunidades = trim($_POST["comunidades"] ?? "");
+    $observaciones = trim($_POST["observaciones"] ?? "");
+
+
+    $error = validarDatosCorte($conexion, [
+        "titulo" => $titulo,
+        "provincia" => $provincia,
+        "canton" => $canton,
+        "distrito" => $distrito,
+        "fechaInicio" => $fechaInicio,
+        "horaInicio" => $horaInicio,
+        "fechaFin" => $fechaFin,
+        "horaFin" => $horaFin,
+        "estado" => $estado,
+        "razon" => $razon,
+        "comunidades" => $comunidades
+    ]);
+
+    if ($error !== "") {
         echo json_encode([
             "success" => false,
-            "mensaje" => "Complete todos los campos correctamente."
+            "mensaje" => $error
         ]);
         exit;
     }
 
-    $sql = "INSERT INTO cortes (titulo, provincia_corte, canton_corte, distrito_corte, fecha_inicio, hora_inicio, fecha_fin, hora_fin, estado, razon, borrado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    $sql = "INSERT INTO cortes (titulo, distrito_id, comunidades, fecha_inicio, hora_inicio, fecha_fin, hora_fin, estado, razon, observaciones, publicado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     $insertarCorte = $conexion->prepare($sql);
     $insertarCorte->execute([
         $titulo, 
-        $provincia, 
-        $canton, 
-        $distrito, 
+        (int) $distrito, 
+        $comunidades, 
         $fechaInicio, 
         $horaInicio, 
         $fechaFin, 
         $horaFin, 
         $estado, 
         $razon, 
-        $borrado
+        $observaciones === "" ? null : $observaciones,
+        $publicado
     ]);
+
+
+    $avisados = 0;
+    if ($publicado === 1) {
+        $avisados = generarNotificaciones($conexion, (int) $conexion->lastInsertId());
+    }
 
     echo json_encode([
         "success" => true,
-        "mensaje" => "Corte registrado correctamente."
+        "mensaje" => $publicado === 1
+            ? "Corte publicado correctamente. Se notificó a " . $avisados . " usuario(s)."
+            : "Corte guardado como borrador."
     ]);
 } catch (PDOException $e) {
     echo json_encode([
